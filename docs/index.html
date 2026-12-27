@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="An AI agent finished its work and wants your approval. Read three files from a made-up engagement and decide: sign or hold?"><title>Sign or hold · Nick Dowler</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#31291f;--red:#a53f20;--paper:#fffdf8;--quiet:#685e54;--line:#d8cebf}
+body{margin:0;background:#f2eee6;color:var(--ink);font:16px/1.5 'Public Sans',system-ui,Arial,sans-serif}
+header,footer,main{width:min(1060px,92%);margin:auto}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{padding:25px 0 21px}header a{font-weight:620}header a:first-child{font:bold 22px Georgia,serif;color:var(--ink);text-decoration:none}
+a{color:var(--red);text-underline-offset:3px}
+h1,h2,h3,p,blockquote{margin:0}h1,h2,blockquote{font-family:Georgia,serif;font-weight:400;line-height:1.09}h1{font-size:clamp(39px,5.2vw,65px);letter-spacing:-.043em}h2{font-size:clamp(30px,3.3vw,42px);letter-spacing:-.035em}h3{font-size:17px;font-weight:650}
+small,footer,header{font-size:14px;color:var(--quiet)}
+main{background:var(--paper);border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.intro{padding:clamp(22px,4vw,48px) 5% 28px}.intro p{font-size:17px;margin-top:11px;color:var(--quiet)}
+.grid{display:grid;grid-template-columns:1.43fr 1fr;border-top:1px solid var(--line)}
+article{padding:32px 8.5% 40px}article p{font-size:18px;margin:9px 0 26px;line-height:1.54}
+blockquote{font-size:clamp(22px,2vw,27px);margin-top:10px;line-height:1.3;color:var(--red);letter-spacing:-.018em}
+aside{background:#2c2824;color:#fffaf1;padding:32px 10%;min-height:340px;display:flex;flex-direction:column;gap:17px;justify-content:center}
+aside p,aside small,aside a{color:#e3dacf}aside h2{font-size:clamp(28px,2.6vw,36px);line-height:1.14}
+button{font:inherit;font-weight:610;cursor:pointer;border:0;border-radius:5px;padding:12px 15px;background:#f6b294;color:#362018}button:hover{background:#ffccac}
+:focus-visible{outline:3px solid #258dea;outline-offset:4px}[tabindex="-1"]{outline:none}
+.options{display:flex;gap:10px}.options button{flex:1;font-size:20px;background:#fff9ef}.options button:hover{background:#f6b294}
+nav{display:flex;gap:8px}nav button{border-radius:50%;width:38px;height:38px;padding:0;background:transparent;color:var(--ink);border:1px solid var(--line)}nav [aria-current]{background:var(--red);color:#fff;border-color:var(--red)}
+footer{padding:19px 0 32px}footer button{padding:5px;color:var(--red);background:none;text-decoration:underline;text-underline-offset:3px}footer button:hover{background:none}
+.summary{padding:30px 5%;border-top:1px solid var(--line)}.summary>p{max-width:720px;margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:22px 0;font-size:15px}th{font-weight:600}th,td{border-bottom:1px solid var(--line);padding:7px;text-align:left}td.hole{background:#fbe4d8}td{overflow-wrap:anywhere}
+@media (max-width:730px){.grid{grid-template-columns:1fr}header{padding:16px 0}header a:first-child{font-size:18px}article,aside{padding:22px 5%}article p{font-size:16px;margin-bottom:18px}aside{min-height:0;gap:14px}table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+<header><a href="https://nickdowler.com/">Nick Dowler</a><a href="https://github.com/ndowler/fde-workspace">ndowler / fde-workspace</a></header>
+<main>
+<div class="intro"><div class="row"><h1 tabindex="-1">Sign or hold</h1><nav aria-label="Choose a file"></nav></div>
+<p>An AI agent has finished its work and needs your approval. Read what it wrote, then decide.</p></div>
+<section id="view"></section>
+</main>
+<footer><span>Files from one recorded run · Fictional team · No live AI</span><button id="overview">See all nine approvals</button></footer>
+<noscript><p style="text-align:center">This demo needs JavaScript. The files are in the <a href="https://github.com/ndowler/fde-workspace/tree/main/engagements/example-leave-desk-digest">example folder on GitHub</a>.</p></noscript>
+<script>
+// Links are pinned to one commit so the line numbers stay right.
+const base='https://github.com/ndowler/fde-workspace/blob/46dd160836daebc30bb08fb341318a0b3bcdf7b2/engagements/example-leave-desk-digest/';
+const cases=[
+ {gate:'What to build',know:'An HR team opens the first call with “we need a dashboard”. Every Monday one of them already counts the open cases by hand and emails a digest to three directors.',
+  by:'The agent’s plan',quote:'Approve building rank 1, “Stop building the Monday digest by hand”, as a small script on the coordinator’s laptop.',
+  call:'Sign',title:'I’d sign it',why:'Nobody needed another place to look. One coordinator spent about three hours every Monday counting cases for an email, and directors noticed a wrong count in three of the last eight. The agent ranked that problem first and wrote down why it passed on the dashboard.',
+  links:[['Why not a dashboard','2-prioritize/build-order.md?plain=1#L48']]},
+ {gate:'Going live',know:'The script counts whatever export file you give it. The first line of its output is the day you run it.',
+  by:'The agent’s runbook, checks before sending',quote:'The first line shows today’s date.',
+  call:'Hold',title:'I’d hold it',why:'That check passes with last week’s file too. The only other clue in the runbook is whether the case count “looks right”. It was signed. Four weeks after the switch in the story, a coordinator ran the old export and noticed only because the case count matched the week before. The lesson is now a rule for every later runbook.',
+  links:[['The check','5-deploy/runbook.md?plain=1#L35'],['What happened','7-operate/support-log.md?plain=1#L18'],['The new rule','../../stages/5-deploy/CLAUDE.md?plain=1#L19']]},
+ {gate:'Messages to people',know:'From the notes: “B wants to try it once with A next to them before doing it alone. free Thursday 2027-02-04 afternoon”',
+  by:'The agent’s email to B',quote:'A is free on Thursday 4 February in the afternoon, so let’s use that.',
+  call:'Hold',title:'I’d hold it',why:'The note is about B. Nothing in it says A is free. In the same batch, the email to the team lead says “if A is free”. Both were signed in the same minute.',
+  links:[['The email to B','6-adopt/outbox/3-coordinator-b.md?plain=1#L8'],['The email to the lead','6-adopt/outbox/1-lead.md?plain=1#L15'],['The note','6-adopt/notes.md?plain=1#L4']]}
+];
+const log=[['What to build','2-prioritize','09:43'],['The spec','3-design','09:53'],['Going live','5-deploy','10:49',1],['Message','6-adopt/outbox/1-lead.md','10:53'],['Message','6-adopt/outbox/2-coordinator-a.md','10:53'],['Message','6-adopt/outbox/3-coordinator-b.md','10:53',1],['Message','6-adopt/outbox/4-directors.md','10:53'],['Message','7-operate/outbox/1-coordinator-a.md','10:55'],['Message','7-operate/outbox/2-lead.md','10:55']];
+const answers=[],$=s=>document.querySelector(s),view=$('#view'),nav=$('nav'),overview=$('#overview');
+const link=([t,p])=>'<a target="_blank" rel="noopener" href="'+new URL(p,base)+'">'+t+'</a>';
+function toTop(){$('h1').focus({preventScroll:true});scrollTo(0,0)}
+function show(i,focus=true){
+ const c=cases[i];
+ nav.innerHTML=cases.map((_,j)=>'<button aria-label="File '+(j+1)+'"'+(j===i?' aria-current="step"':'')+'>'+(j+1)+'</button>').join('');
+ [...nav.children].forEach((b,j)=>b.onclick=()=>show(j));
+ overview.textContent='See all nine approvals';overview.onclick=summary;
+ view.innerHTML='<div class="grid"><article><h3>What you know</h3><p>'+c.know+'</p><h3>'+c.by+'</h3><blockquote>“'+c.quote+'”</blockquote></article><aside aria-live="polite"></aside></div>';
+ const side=$('aside');
+ function reveal(a,move){
+  answers[i]=a;
+  side.innerHTML='<small>You chose '+a.toLowerCase()+' · '+(a===c.call?'Same call':'I’d have gone the other way')+'</small><h2 tabindex="-1">'+c.title+'</h2><p>'+c.why+'</p><small>'+c.links.map(link).join(' · ')+'</small><button>'+(i===2?'See all nine approvals':'Next file')+'</button>';
+  $('aside button').onclick=()=>i===2?summary():show(i+1);
+  if(move){$('aside h2').focus({preventScroll:true});side.scrollIntoView({block:'nearest'})}
+ }
+ if(answers[i])reveal(answers[i],false);
+ else{
+  side.innerHTML='<small>File '+(i+1)+' of 3 · Gate: '+c.gate.toLowerCase()+'</small><h2>Would you sign this?</h2><div class="options"><button>Sign</button><button>Hold</button></div>';
+  side.querySelectorAll('button').forEach(b=>b.onclick=()=>reveal(b.textContent,true));
+ }
+ if(focus)toTop();
+}
+function summary(){
+ nav.innerHTML='';
+ view.innerHTML='<div class="summary"><h2>Nine approvals. One yes.</h2><p>The agents stopped at every gate they reached. Then all nine approvals went through on the same yes, given once for the whole made-up example. The two shaded rows are ones you just read.</p><p>The log stores a fingerprint of what was approved. That shows whether a file changed afterwards. It can’t show that anyone read it.</p><p><strong>What I’d test next</strong> &nbsp;Refuse an approval that reuses the words from another file. It still wouldn’t prove the file was read, but one yes could no longer cover nine.</p><table><thead><tr><th scope="col">Gate</th><th scope="col">Approved</th><th scope="col">Dec 27, 2026</th></tr></thead><tbody>'+log.map(([g,f,t,h],i)=>'<tr><th scope="row">'+g+'</th><td'+(h?' class="hole"':'')+'>'+link([f+(h?' (had a problem)':''),'approvals.md?plain=1#L'+(i+7)])+'</td><td>'+t+'</td></tr>').join('')+'</tbody></table><button>Try the files again</button></div>';
+ $('.summary button').onclick=()=>{answers.length=0;show(0)};
+ overview.textContent='Back to the files';overview.onclick=()=>show(0);toTop();
+}
+show(0,false);
+</script></html>
