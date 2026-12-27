@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python fde.py status)",
+      "Bash(python fde.py check *)",
+      "Bash(python fde.py digest *)",
+      "Bash(python fde.py scan *)",
+      "Bash(python fde.py advance *)",
+      "PowerShell(python fde.py status)",
+      "PowerShell(python fde.py check *)",
+      "PowerShell(python fde.py digest *)",
+      "PowerShell(python fde.py scan *)",
+      "PowerShell(python fde.py advance *)"
+    ],
+    "ask": [
+      "Bash(*fde.py*approve*)",
+      "PowerShell(*fde.py*approve*)",
+      "Bash(git push*)",
+      "PowerShell(git push*)",
+      "Edit(/policies/**)",
+      "Edit(/fde.py)",
+      "Edit(/.claude/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Write|Edit|NotebookEdit|mcp__.*",
+        "hooks": [{ "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/fde.py\" hook" }]
+      }
+    ]
+  }
+}

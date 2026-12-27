@@ -1,0 +1,4 @@
+# Copy to denylist.txt (git-ignored) and add one case-insensitive regex per line.
+# Anything that matches can never be approved for public/. Add internal codenames, hostnames,
+# colleague names, restricted programs and compensation terms.
+example-codename
