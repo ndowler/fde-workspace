@@ -1,6 +1,7 @@
 ---
 to: The three HR directors
 channel: email
+attachments: none
 subject: What changes in the Monday leave digest from 1 February
 ---
 Hi all,

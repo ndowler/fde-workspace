@@ -1,4 +1,9 @@
+---
+restricted_policy_reference: pending
+---
 # Sensitivity levels
+
+The hosting matrix is provisional. Before real restricted work, have the responsible policy owner review the matrix and replace pending with the approval reference and date. Each restricted design also needs a project-specific security review. Fictional exercises do not establish company approval.
 
 Intake sets the level. Every later stage obeys it, and `fde.py` refuses a spec whose `hosting` isn't listed for its level.
 

@@ -1,6 +1,7 @@
 ---
 to: Coordinator A
 channel: email
+attachments: none
 subject: From 1 February, you can send the script's digest
 ---
 Hi,

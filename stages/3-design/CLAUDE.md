@@ -6,9 +6,9 @@ gate_name: spec
 ---
 # 3 Design
 
-Turn the top approved candidate into a spec the software factory can build from.
+Turn the allocated build candidate into a spec the software factory can build from.
 
-- **In:** `context/0-intake/` to `context/2-prioritize/`, `library/INDEX.md`. If your folder has a `candidate.md`, build that candidate and not rank 1.
+- **In:** `context/0-intake/` to `context/2-prioritize/`, `library/INDEX.md`. Use exactly the candidate in `selection.md`.
 - **Out:** `SPEC.md`, `DECISIONS.md`, `PUNCHLIST.md`. The reviewer adds `review.md`.
 - **Stops for Nick:** he approves the spec, after the reviewer passes it.
 
@@ -21,3 +21,7 @@ Turn the top approved candidate into a spec the software factory can build from.
 - Split the build into reusable and team-only parts. Take from `library/` before designing something new.
 - `hosting` must be allowed for the engagement's sensitivity in `policies/sensitivity.md`.
 - Punchlist items use the factory's queue format, shown in the template: one outcome each, every path in `Scope`, commands in `Done when`.
+
+## Workflow checks
+
+Set a target for the original business outcome. For restricted work include a line beginning `- Security review:` in DECISIONS.md with the review reference, scope and ISO date. Escalate a missing review.

@@ -15,6 +15,8 @@
     "ask": [
       "Bash(*fde.py*approve*)",
       "PowerShell(*fde.py*approve*)",
+      "Bash(*fde.py*start *)",
+      "PowerShell(*fde.py*start *)",
       "Bash(git push*)",
       "PowerShell(git push*)",
       "Edit(/policies/**)",

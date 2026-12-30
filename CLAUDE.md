@@ -9,7 +9,7 @@ Choices made while building: `DECISIONS.md`. How to use it: `README.md`.
 - `stages/<n-name>/CLAUDE.md` holds the rules for one stage, once, for all engagements. `templates/` beside it holds its outputs.
 - `engagements/<team>-<short-name>/<n-name>/` holds one engagement's work in that stage.
 - `engagements/<...>/context/<n-name>/` is the handed-off copy of each finished stage. Only `fde.py advance` writes it.
-- An engagement is at the first stage that has no folder in `context/`. There is no other state.
+- After ranking, the engagement waits in the cross-team queue. Only Nick's `start` decision creates `selection.md`. Work resumes at the first applicable stage missing from `context/`. Stop closes immediately. Simplify, enable and reuse skip stages 3–5 and start adoption. Build uses all ten stages.
 
 | Stage | Agent | Stops for Nick |
 |---|---|---|
@@ -29,9 +29,9 @@ The orchestrator moves work between stages (`/advance`) and never does stage wor
 ## Rules for every agent
 
 - Read your stage's `CLAUDE.md`, your engagement stage folder, and that engagement's `context/`. Nothing else in the workspace unless the stage says so.
-- Write only in your engagement stage folder. Start each output from its template; keep its headings and frontmatter keys.
+- Write in your engagement stage folder. You may also update the engagement’s shared `commitments.md` and `effort.md` from evidence. Read `selection.md` for the route and candidate. Never write that decision yourself. Start each output from its template; keep its headings and frontmatter keys.
 - Never invent a fact, number or quote. If a stage needs something nobody gave you, add `- [ ] question` to `questions.md` in your stage folder and stop. Open questions block the stage and reach Nick through `portfolio/decisions-needed.md`.
-- Never write employee or HR record data, or secrets, into the workspace. Query secure systems through tools and record only aggregates.
+- Never save source transcripts, raw notes, employee or HR record data, or secrets. Nick provides a human-reviewed team extract. Never certify it yourself. Query secure systems through tools and record only aggregates.
 - Obey the engagement's `sensitivity` (in `context/0-intake/brief.md`) using `policies/sensitivity.md`.
 - Never send anything to a person or outside system. Put the message in `outbox/` in your stage folder. Nick approves it and sends it.
 - Never delete. `python fde.py archive <path>` moves a file to `_archive/`.
@@ -39,7 +39,9 @@ The orchestrator moves work between stages (`/advance`) and never does stage wor
 
 ## Commands
 
-`python fde.py -h` lists them. Nick's words go in `approve ... --said`. Only run `approve` right after Nick has approved that exact item in chat, and quote him.
+Every outstanding action needs an owner and date or trigger in `commitments.md`. Close it with evidence. Record only observed FDE minutes, interventions and waiting days in `effort.md`. Support continues after harvest.
+
+`python fde.py -h` lists them. `start` needs a separate explicit decision on the exact team, candidate and route and Nick's words in `--said`. Never allocate in a headless run. Nick's words go in `approve ... --said`. Only run `approve` right after Nick has approved that exact item in chat, and quote him.
 
 ## Changing the workspace
 

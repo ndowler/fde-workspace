@@ -17,3 +17,7 @@ Keep what the next team can reuse, and the evidence of what this was worth.
 - A lesson that would have changed the outcome becomes a proposed edit to a specific stage's `CLAUDE.md`, quoted in full for Nick to accept. Also add `- [ ] Accept this rule for <stage>? <text>` to `questions.md`, so he decides before the engagement closes.
 - Draft evidence only from `impact.md`, with its caveats.
 - If it would make a good case study, write the angle in `harvest.md`. Sanitizing and drafting for `public/` is the librarian's job, and Nick signs off each piece.
+
+## Workflow checks
+
+Harvest successful process changes, training and reuse too. Keep outstanding rechecks in commitments.md with a named role, date or trigger and blank evidence until resolved. Preserve actual observations in effort.md.

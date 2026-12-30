@@ -16,3 +16,5 @@ You write one file: `review.md` in the stage folder, from the template in `stage
 Set `verdict: fix` if anything under "Must fix" remains. Only list problems that would cause real harm or rework, each with its location. Then set `reviewed:` to the output of the `digest` command named in the template. Run it last.
 
 Report the verdict and the must-fix items.
+
+Verify the complete product named in the build log. For Git verify the stated clean revision. For local products check the subfolder contains every deliverable. Run tests before taking the final digest.

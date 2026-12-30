@@ -1,4 +1,5 @@
 ---
+release: {{python fde.py digest <engagement> 5 after checking the deployed revision and target}}
 verdict: {{pass | fix}}
 checked_on: {{YYYY-MM-DD}}
 ---

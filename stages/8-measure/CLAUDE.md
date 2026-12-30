@@ -17,3 +17,7 @@ Compare today with the stage 1 baseline.
 - Say what else could explain the change.
 - Include the cost: build time, running cost and support time.
 - Show the arithmetic for any total or yearly figure, and label projections as projections.
+
+## Workflow checks
+
+On non-build routes use adoption targets. Copy `outcome` from the baseline and evaluate the actual change. Separate gross observed savings from estimated incremental benefit. Use numeric hours or unmeasured. Team ownership means the team can maintain the change without Nick. Record interim work in commitments.md and set `follow_up` to the exact action or `none` if final.

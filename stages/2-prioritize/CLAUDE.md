@@ -30,3 +30,7 @@ Each factor is 1 to 5. **Score = pain + frequency + feasibility + reuse - sensit
 - Always consider doing nothing, fixing the process, or using something in `library/`. Say so when one of them wins.
 - One sentence per score that isn't obvious from the pain map.
 - `Candidate` names stay the same from here on. The spec's `candidate:` must match one.
+
+## Workflow checks
+
+Include the baseline candidate verbatim. Recommend stop, simplify, enable, reuse or build per candidate and explain the cheapest credible alternative. Flag missing evidence. Approval ranks work only. Wait for a portfolio allocation.

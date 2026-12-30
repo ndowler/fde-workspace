@@ -1,5 +1,7 @@
 # FDE Workspace
 
+**New here?** [Walk through your first engagement](USER_GUIDE.md) with the fictional Leave Desk team, from “we need a dashboard” to a faster Monday morning.
+
 Agents carry each engagement from the first conversation to a measured result. You make the decisions.
 The rules agents follow are in `CLAUDE.md`. Why things are the way they are is in `DECISIONS.md`.
 
@@ -11,27 +13,56 @@ Open Claude Code in this folder. Plain words work too: "advance the leave desk" 
 2. Answer or approve in chat. An approval brings up a permission prompt; that prompt is the gate.
 3. Type `/advance`. Every engagement moves until it needs you again.
 
-`portfolio/queue.md` shows what to build next across teams. `portfolio/status.md` shows where everything is.
+[Queue](portfolio/queue.md) compares all unallocated candidates, including every team's first choice. [Status](portfolio/status.md) shows the current stage. [Effort](portfolio/effort.md) tracks your time and the measured return.
 
 ## Start an engagement
 
 1. `/new-engagement Leave Desk`
-2. Drop raw notes or a transcript into the new `0-intake/` folder, or paste them in chat.
+2. Keep original notes, transcripts and exports in the approved source system. Put a human-reviewed team summary in `0-intake/extract.md` using the [extract format](stages/0-intake/templates/extract.md). Use roles and aggregates. Never paste raw material into chat. The extract stays local and out of Git.
 3. `/advance`. You get a brief, a pain map, a baseline and a ranked build order, plus questions if something is missing.
 
-To build the next item from a team's ranking, run the command in its `portfolio/queue.md` row. It starts at design.
+## Allocate work
+
+Approving a ranking leaves the engagement `queued`. No team automatically gets a delivery slot. Choose a row in `portfolio/queue.md`. For a candidate with a matching baseline, record the exact decision, for example
+
+```sh
+python fde.py start leave-desk-first --candidate "Monday digest" --route simplify --said "Try written rules first"
+```
+
+| Route | Next work |
+|---|---|
+| `stop` | Close with the reason in `selection.md` |
+| `simplify` | Change a process, starting with adoption |
+| `enable` | Train the team, starting with adoption |
+| `reuse` | Adopt an existing approved solution as-is |
+| `build` | Design, review, build, release and adopt |
+
+All active routes include support, measurement and harvest. Use `build` for code or production changes. For a different candidate, run the queue's `new-engagement --after` command with a fresh short name. It carries a reference only. Confirm sensitivity again and collect a candidate-specific baseline. Reopen stage 2 to reconsider an allocation.
+
+[Capacity](policies/capacity.md) defaults to one discovery and one delivery through adoption. Completed work frees its slot. A concurrent transition may ask you to retry. After a crash, check that no command is running before removing a leftover empty `.fde-transition` directory.
+
+## Keep the daily list honest
+
+Record ongoing actions in the engagement's `commitments.md`. Include an owner and date or trigger. Leave Evidence blank until there is proof. The daily list shows all unresolved actions, open support rows and questions even after harvest. Resolve the live records in place. Preserve historical handoffs. A blocked public review appears separately while other decisions still refresh.
+
+Log time from actual observations in `effort.md`. Enter whole minutes, interventions including approvals, and calendar days waiting for a decision. Count each day of waiting once. Approval rows are reported separately. Record gross hours returned and whether the team can maintain the change without you in `impact.md`. Use `unmeasured` when unknown. The portfolio divides reported hours returned by logged Nick hours. It excludes examples and reports the ownership denominator.
+
+Measure the original business outcome alongside time, volume and errors. Compare with the cheapest process change, include work moved outside the timer and link every interim result to a commitment.
 
 ## Where it stops for you
 
 | Gate | You look at |
 |---|---|
 | Build order | `2-prioritize/build-order.md` |
+| Allocation | Team, candidate, route and reason in `start` |
 | Spec | `3-design/SPEC.md`, after the reviewer passed it |
 | Production | `5-deploy/release-notes.md` and `runbook.md` |
 | Messages | each file in `6-adopt/outbox/` or `7-operate/outbox/`. You send them |
 | Public | each file in `public/`, with every figure in it listed |
 
-Editing an approved file cancels its approval. Agents can also stop on an open question in a stage's `questions.md`.
+For a local build, keep the entire deliverable in one subfolder of `4-build/`. Set `repo` to that folder and `commit` to `in this folder`. For an external Git product, use its absolute checkout path and full clean commit. The reviewer runs the verify command, then `python fde.py digest <engagement> 4`. The release target must equal the approved hosting value. Production approval covers the reviewed revision, release notes and runbook. Check the live revision against that artifact, then record `python fde.py digest <engagement> 5` in verification. Deployment and confirmation remain manual.
+
+List all message attachments in `attachments` as comma-separated paths relative to that stage, or `none`. Review recipients, wording and each attachment before approval. A changed file or missing attachment requires attention. Editing an approved file cancels its approval. Agents can also stop on an open question in a stage's `questions.md`.
 
 ## Change your mind
 
@@ -42,7 +73,7 @@ Editing an approved file cancels its approval. Agents can also stop on an open q
 
 1. Add the rule to `stages/<stage>/CLAUDE.md`. It applies to every engagement from the next agent run.
 2. If an output must always contain something, add a `## Heading` or a frontmatter key to its template instead. A stage can't close without it, including one already in progress.
-3. Run `python test_fde.py`, then commit.
+3. Run `python -B -m unittest test_fde test_scenarios`, then commit.
 
 At the end of an engagement, `9-harvest/harvest.md` proposes rule changes. Add the ones you agree with.
 
@@ -66,10 +97,11 @@ It works until each engagement needs you. Log the CLI in first (`claude auth log
 
 ## Set up on a new machine
 
-1. Python 3.9 or newer, available as `python`, and Claude Code. If the command is `python3`, change it in `.claude/settings.json`.
+1. Python 3.10 or newer, available as `python`, and Claude Code. If the command is `python3`, change it in `.claude/settings.json`.
 2. Copy `policies/denylist.example.txt` to `policies/denylist.txt` and add internal names, hosts and restricted programs. It is git-ignored. Public drafts can't be checked without it.
-3. Run `python test_fde.py`.
-4. Replace the placeholder metrics in `evidence/success-metrics.md` with yours.
+3. Run `python -B -m unittest test_fde test_scenarios`. The stress tests use temporary folders and a local Git checkout.
+4. Before real restricted intake, confirm the hosting matrix with its owner and record the reference and date in `policies/sensitivity.md`. Each restricted design still needs a dated security review.
+5. Replace the placeholder metrics in `evidence/success-metrics.md` with yours.
 
 Never put a real engagement in a public copy. Clone this to your work machine and use a private remote there.
 
@@ -80,3 +112,5 @@ A hook blocks deleting, sending through connectors, data files, secrets and edit
 ## Worked example
 
 `engagements/example-leave-desk-digest/` is a made-up team taken through all ten stages. Every person, number and quote in it is fictional. System names in it were made generic before publishing, so the fingerprint of its spec approval no longer matches the file.
+
+The fictional extract is the only example tracked in Git. The example's older handoff notes are preserved in its archive. New handoffs copy declared outputs only. Simulation entries in the example's approval log exercise artifact binding and authorize no real action.

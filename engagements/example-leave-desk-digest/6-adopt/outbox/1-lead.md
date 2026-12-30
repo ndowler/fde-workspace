@@ -1,6 +1,7 @@
 ---
 to: Leave Desk team lead
 channel: email
+attachments: none
 subject: Monday digest: four things before 1 February
 ---
 Hi,

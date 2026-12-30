@@ -1,6 +1,6 @@
 ---
-repo: {{path or URL}}
-commit: {{hash, or "in this folder"}}
+repo: {{relative product subfolder or absolute local Git checkout}}
+commit: {{full clean Git commit, or "in this folder"}}
 verify: {{the command that proves it works}}
 verdict: {{pass | fix}}
 ---

@@ -1,4 +1,9 @@
 ---
+outcome: Coordinator A case backlog on Wednesday
+outcome_after: Unmeasured, no figures on case backlog
+hours_returned: 16
+team_owned: no
+follow_up: Check the eighth digest and update quality evidence
 time_spent: 20 min average for coordinator A over 6 digests (14 to 31 min); 48 min for the one coordinator B made
 volume: 1 digest a week for 7 weeks, covering about 61 open cases (57 to 64)
 error_rate: 0 of 7 digests had a wrong count that a director noticed; the 8th is due 2027-03-22
@@ -38,6 +43,9 @@ Fictional example. The company, team and numbers are made up to test this worksp
 - The clock starts and stops at the same points. The 3h05 was timed by someone sitting with A. The later times, like A's January log, are the team's own.
 - The time spent on on-hold cases wasn't timed separately, so there is no "after" for those 40 minutes.
 - The first note said 64 cases for 2027-03-01. That was the old file. The table uses the corrected 63.
+
+## Original problem
+The team did not measure Wednesday backlog. The 16 hours are gross time saved. If a process change alone saved 40 minutes per digest, the incremental saving over six runs would be 12 hours. The trial did not isolate that effect.
 
 ## Adoption
 - **Both people who make the digest use the script.** All 7 digests since February were made with it: 6 by A, 1 by B.
