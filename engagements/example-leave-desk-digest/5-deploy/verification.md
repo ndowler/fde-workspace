@@ -1,4 +1,5 @@
 ---
+release: dd95ffd10ba7accf1507c3ab1e628c1c4b089595510b41e1f73f37a9ca2befc6
 verdict: pass
 checked_on: 2027-01-25
 ---

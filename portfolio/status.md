@@ -4,4 +4,4 @@
 
 | Engagement | Stage | Sensitivity | Blocker | Next decision for Nick |
 |---|---|---|---|---|
-| example-leave-desk-digest | finished | restricted | none | none |
+| example-leave-desk-digest | finished | restricted | none | 6 follow-up(s) in decisions-needed.md |

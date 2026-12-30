@@ -18,7 +18,7 @@ date: {{YYYY-MM-DD}}
 | Volume | {{...}} | {{...}} |
 | Error rate | {{...}} | {{...}} |
 
-{{Goals and non-goals}}
+{{Original business outcome, target, comparison with a process change alone, goals and non-goals}}
 
 ## 4. Core flows
 {{Numbered, each with acceptance criteria}}

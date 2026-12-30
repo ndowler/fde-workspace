@@ -1,6 +1,9 @@
-FICTIONAL. Made-up company, team and numbers, written to test this workspace.
+---
+reviewed: yes
+---
+FICTIONAL. Simulated review of a made-up team and numbers for workspace testing.
 
-Raw notes, call with the Leave Desk, 2027-01-05, 45 min
+Team-level extract, call with the Leave Desk, 2027-01-05, 45 min
 On the call: team lead (runs the desk, owns the budget for tools), two coordinators
 
 - desk = lead + 5 coordinators. handles leave of absence cases for the whole (made up) company, "Northwind Robotics"

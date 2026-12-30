@@ -1,6 +1,7 @@
 ---
 to: Coordinator A
 channel: email
+attachments: playbooks/monday-checks.md
 subject: Please delete old exports, and an answer on the file date
 ---
 Hi,

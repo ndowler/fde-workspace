@@ -19,3 +19,13 @@ Choices made while building. Nick approved the tree, the agent list and D-01 to 
 | D-13 | PROVISIONAL: `policies/sensitivity.md` sets which hosting each level allows. `local` is allowed at every level because it keeps nothing | Each user confirms them against company policy. The first example run showed that leaving `local` out blocked the least exposed option |
 | D-14 | Engagements named `example-...` show in `status.md` but stay out of `queue.md` | Made-up work should not compete with real work |
 | D-15 | Two rules added to `stages/5-deploy/CLAUDE.md`: undetectable limits become runbook steps, and the runbook is corrected and re-approved before the stage closes | Proposed by the example's harvest, accepted by Nick on 2026-12-27 |
+
+## Changes following the portfolio review
+
+These decisions supersede the earlier workflow where they differ.
+
+- **D-16.** Approval ranks work. A separate `start` decision reserves delivery capacity. Start with one discovery and one delivery slot. These defaults can be tuned after observing wait times.
+- **D-17.** Stop, simplify, enable, reuse and build have distinct purposes. Only build includes software delivery. A second candidate requires its own baseline and sensitivity assessment.
+- **D-18.** Reviewed local product bytes or a clean Git revision travel with production approval. Attachments travel with message approval. Legacy messages require explicit attachment declarations. The example's simulated fingerprints are test data.
+- **D-19.** Only declared outputs enter handoffs. Intake accepts a reviewed local extract. Real restricted work waits on a policy reference and restricted designs need a dated review.
+- **D-20.** Record open commitments and FDE effort outside stage snapshots. Measure the underlying problem and the process-only alternative. Revisit interim results even after harvest.

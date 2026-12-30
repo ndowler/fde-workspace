@@ -1,6 +1,7 @@
 ---
 to: Leave Desk team lead
 channel: email
+attachments: playbooks/monday-checks.md
 subject: Monday digest: how the first six weeks went, and four things for you
 ---
 Hi,

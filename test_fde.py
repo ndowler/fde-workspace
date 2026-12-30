@@ -1,6 +1,9 @@
 """Checks for fde.py: every gate stops, every stage closes only when it should. Run: python test_fde.py"""
-import contextlib, io, os, re, shutil, subprocess, sys, tempfile, unittest
+import contextlib, io, json, os, re, shutil, subprocess, sys, tempfile, threading, unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from unittest import mock
+from urllib.parse import parse_qs, unquote, urlparse
 
 import fde
 
@@ -11,11 +14,76 @@ ORDER = "| Rank | Candidate | Pain | Frequency | Feasibility | Reuse | Sensitivi
 def fill(text, **values):
     """A template with every blank filled, frontmatter keys set from values."""
     for k, v in values.items():
-        text = re.sub(rf"(?m)^{k}: .*$", f"{k}: {v}", text, count=1)
+        text = re.sub(rf"(?m)^{k}: .*$", lambda _: f"{k}: {v}", text, count=1)
     return re.sub(r"\{\{.*?\}\}", "filled", text)
 
 
+class FakeTickets(BaseHTTPRequestHandler):
+    """Just enough GitLab and Jira Cloud. issues and notes are {ticket id: ...}; the text always says SECRET-TEXT."""
+    def do_GET(self):
+        url, s = urlparse(self.path), self.server
+        q, path = {k: v[0] for k, v in parse_qs(url.query).items()}, url.path
+        s.logins.add(self.headers.get("PRIVATE-TOKEN") or self.headers.get("Authorization"))
+        if s.broken:
+            self.send_response(s.broken)
+            self.send_header("Location", "/elsewhere")
+            self.end_headers()
+            return
+        page = int(q.get("page", 1)) - 1
+        if path == "/api/v4/issues":
+            assert (q["scope"], q["state"], q["labels"]) == ("all", "opened", "fde")
+            refs = [r for r in s.issues if r.startswith("gitlab:")][page:page + 1]  # one per page
+            return self.say([{"references": {"full": r[7:]}, "web_url": f"http://gl/{r[7:]}", "issue_type": "issue", "labels": ["fde", "bug|\n"],
+                              "title": "SECRET-TEXT", "created_at": "2026-12-01T00:00:00Z"} for r in refs])
+        if path == "/rest/api/2/search/jql":
+            refs, at = [r for r in s.issues if r.startswith("jira:")], int(q.get("nextPageToken", 0))
+            body = {"issues": [{"key": r[5:], "fields": {"issuetype": {"name": "Task"}, "labels": ["fde"], "created": "2026-12-02T00:00:00.000+0000"}} for r in refs[at:at + 1]]}
+            return self.say({**body, "isLast": True} if at + 1 >= len(refs) else {**body, "isLast": False, "nextPageToken": str(at + 1)})
+        ref, notes = self.ticket()
+        if path.endswith("/notes"):
+            return self.say([{"id": i, "body": b, "system": b == "closed", "created_at": "2026-12-03T00:00:00Z", "author": {"id": 5}} for i, b in notes[page:page + 1]])
+        if path.endswith("/comment"):
+            at = int(q["startAt"])
+            return self.say({"total": len(notes), "comments": [{"id": str(i), "body": b, "created": "2026-12-03T00:00:00.000+0000", "author": {"accountId": "a"}} for i, b in notes[at:at + 1]]})
+        if ref.startswith("gitlab:"):
+            return self.say({"title": "SECRET-TEXT", "description": None, "author": {"id": 5}})
+        self.say({"fields": {"summary": "SECRET-TEXT", "description": "why", "reporter": None}})
+
+    def do_POST(self):
+        ref, notes = self.ticket()
+        notes.append((max([i for i, _ in notes], default=100) + 1, json.loads(self.rfile.read(int(self.headers["Content-Length"])))["body"]))
+        self.say({"id": notes[-1][0] if ref.startswith("gitlab:") else str(notes[-1][0])}, 201)
+
+    def ticket(self):
+        m = re.match(r"/api/v4/projects/([^/]+)/issues/(\d+)|/rest/api/2/issue/([^/]+)", urlparse(self.path).path)
+        ref = f"jira:{m[3]}" if m[3] else f"gitlab:{unquote(m[1])}#{m[2]}"
+        return ref, self.server.issues[ref]
+
+    def say(self, data, code=200):
+        self.send_response(code)
+        self.end_headers()
+        self.wfile.write(json.dumps(data).encode())
+
+    def log_message(self, *args):
+        pass
+
+
 class Workspace(unittest.TestCase):
+    def tickets(self, project_map="", **issues):
+        """Start the fake server with these tickets and map projects to engagements."""
+        server = HTTPServer(("127.0.0.1", 0), FakeTickets)
+        server.issues, server.logins, server.broken = {}, set(), None
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close), self.addCleanup(server.shutdown)
+        url = f"http://127.0.0.1:{server.server_port}"
+        env = mock.patch.dict(os.environ, GITLAB_URL=url, GITLAB_TOKEN="gl", JIRA_URL=url + "/", JIRA_EMAIL="me", JIRA_TOKEN="jt")
+        env.start(), self.addCleanup(env.stop)
+        fde.write(self.tmp / "policies/tickets.md", "| Project | Send to |\n|---|---|\n" + project_map)
+        return server
+
+    def everything_saved(self):
+        return "".join(fde.read(p) for p in self.tmp.rglob("*.md"))
+
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
@@ -27,6 +95,7 @@ class Workspace(unittest.TestCase):
         self.addCleanup(setattr, fde, "ROOT", old)
         self.run_("new-engagement", "Leave Desk")
         self.name, self.eng = "leave-desk-first", self.tmp / "engagements/leave-desk-first"
+        fde.write(self.eng / "0-intake/extract.md", "---\nreviewed: yes\n---\nReviewed fixture")
 
     def run_(self, *args):
         self.out = io.StringIO()
@@ -56,8 +125,19 @@ class Workspace(unittest.TestCase):
         """Do a stage properly, including Nick's part."""
         if stage == "0-intake":
             self.output(stage, "brief.md", team="Leave Desk", sensitivity="internal")
+        elif stage == "1-discover":
+            self.output(stage, "baseline.md", candidate="Digest", outcome="Wednesday backlog")
+            self.output(stage, "pain-map.md")
         elif stage == "2-prioritize":
             self.order("| 1 | Digest | 5 | 4 | 4 | 4 | 2 | 15 |", "| 2 | Chasing | 3 | 4 | 3 | 3 | 2 | 11 |")
+        elif stage == "4-build":
+            fde.write(self.eng / stage / "app/run.py", "print(1)")
+            self.output(stage, "build-log.md", repo="app", commit="in this folder", verdict="pass")
+        elif stage == "5-deploy":
+            self.output(stage, "release-notes.md", target="hub")
+            self.output(stage, "runbook.md")
+        elif stage == "8-measure":
+            self.output(stage, "impact.md", outcome="Wednesday backlog", hours_returned="4", team_owned="yes", follow_up="none")
         elif stage == "3-design":
             self.output(stage, "SPEC.md", candidate="Digest", hosting="hub")
             self.output(stage, "DECISIONS.md")
@@ -71,7 +151,12 @@ class Workspace(unittest.TestCase):
         if fde.stages()[stage].get("gate"):
             self.refuses("advance", self.name, because="approve the")
             self.ok("approve", self.name, stage, "--said", "yes, go")
+        if stage == "5-deploy":
+            self.ok("digest", self.name, "5")
+            self.output(stage, "verification.md", verdict="pass", release=self.out.getvalue().strip())
         self.ok("advance", self.name)
+        if stage == "2-prioritize":
+            self.ok("start", self.name, "--candidate", "Digest", "--route", "build", "--said", "Start the digest")
 
     def up_to(self, last):
         for s in fde.stages():
@@ -150,7 +235,7 @@ class Workspace(unittest.TestCase):
 
     def test_production_gate_comes_before_verification(self):
         self.up_to("5-deploy")
-        self.output("5-deploy", "release-notes.md"), self.output("5-deploy", "runbook.md")
+        self.output("5-deploy", "release-notes.md", target="hub"), self.output("5-deploy", "runbook.md")
         self.refuses("advance", self.name, because="approve the production deployment")
         self.ok("approve", self.name, "5", "--said", "ship it")
         self.refuses("advance", self.name, because="verification.md is missing")
@@ -158,7 +243,7 @@ class Workspace(unittest.TestCase):
     def test_outbox_message_waits_for_nick(self):
         self.up_to("6-adopt")
         self.output("6-adopt", "enablement-plan.md")
-        fde.write(self.eng / "6-adopt/outbox/invite.md", "hello")
+        fde.write(self.eng / "6-adopt/outbox/invite.md", "---\nto: team\nchannel: email\nsubject: invite\nattachments: none\n---\nhello")
         self.refuses("advance", self.name, because="approve sending")
         self.ok("approve", self.name, "6-adopt/outbox/invite.md", "--said", "send it")
         self.ok("advance", self.name)
@@ -190,12 +275,14 @@ class Workspace(unittest.TestCase):
         self.refuses("new-engagement", "Leave Desk", "--name", "chasing", "--after", self.name, because="--candidate must be one of")
         self.ok("new-engagement", "Leave Desk", "--name", "chasing", "--after", self.name, "--candidate", "Chasing")
         nxt = self.tmp / "engagements/leave-desk-chasing"
-        self.assertEqual((fde.current(nxt), fde.chosen_candidate(nxt)), ("3-design", "Chasing"))
+        self.assertEqual((fde.current(nxt), fde.chosen_candidate(nxt)), ("0-intake", "Chasing"))
         self.assertNotIn("Chasing", fde.read(self.tmp / "portfolio/queue.md"))
+        self.assertFalse((nxt / "context/1-discover").exists())
         nxt.rename(self.tmp / "gone")
         self.eng.rename(self.tmp / "engagements/example-desk")
         self.ok("status")
         self.assertNotIn("Chasing", fde.read(self.tmp / "portfolio/queue.md"))
+        self.assertFalse((nxt / "context/1-discover").exists())
         self.assertIn("example-desk", fde.read(self.tmp / "portfolio/status.md"))
 
     def test_reopen_archives_later_work(self):
@@ -234,15 +321,16 @@ class Workspace(unittest.TestCase):
         f = lambda rel, text="x", agent="": {"tool_name": "Write", "agent_type": agent, "tool_input": {"file_path": str(self.tmp / rel), "content": text}}
         sh = lambda c, t="Bash": {"tool_name": t, "tool_input": {"command": c}}
         e = f"engagements/{self.name}"
-        blocked = [f(f"{e}/approvals.md"), f(f"{e}/context/0-intake/brief.md"), f(f"{e}/0-intake/x.xlsx"),
+        blocked = [f(f"{e}/0-intake/notes.md"), f(f"{e}/approvals.md"), f(f"{e}/context/0-intake/brief.md"), f(f"{e}/0-intake/x.xlsx"),
                    f(f"{e}/0-intake/x.md", "123-45-6789"), f(f"{e}/1-discover/x.md", agent="intake"),
                    f(f"{e}/3-design/review.md", agent="design"), f(f"{e}/3-design/SPEC.md", agent="reviewer"),
                    f(f"{e}/0-intake/brief.md", agent="orchestrator"), f("library/INDEX.md", agent="librarian"),
                    sh("rm -rf engagements"), sh("ls && rm x"), sh("Remove-Item x", "PowerShell"), sh("find . -name x -delete"),
-                   sh(f"echo '| x |' >> {e}/approvals.md"), {"tool_name": "mcp__slack__send_message"},
+                   sh(f"echo '| x |' >> {e}/approvals.md"), sh("curl -H \"PRIVATE-TOKEN: $GITLAB_TOKEN\" x"), sh("$env:JIRA_TOKEN", "PowerShell"),
+                   f("engagements/unrouted.md", agent="intake"), {"tool_name": "mcp__slack__send_message"},
                    {"tool_name": "mcp__x__createIssue"}, {"tool_name": "mcp__snow__add-comment"}]
         allowed = [f(f"{e}/0-intake/brief.md", agent="intake"), f(f"{e}/3-design/review.md", agent="reviewer"),
-                   f("library/digest.md", agent="librarian"), f(f"{e}/0-intake/notes.md"), sh("git status"), sh("python fde.py status"),
+                   f("library/digest.md", agent="librarian"), f(f"{e}/0-intake/brief.md"), sh("git status"), sh("python fde.py status"),
                    sh(f"cat {e}/approvals.md"), sh(f"cat {e}/approvals.md; python test_fde.py 2>&1 | tail"), sh("grep -rn normal ."), {"tool_name": "mcp__drive__search_files"},
                    {"tool_name": "mcp__warehouse__execute_sql"},
                    {"tool_name": "Write", "agent_type": "build", "tool_input": {"file_path": str(Path(tempfile.gettempdir()) / "repo/a.py")}}]

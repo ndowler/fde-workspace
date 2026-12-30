@@ -20,3 +20,7 @@ Release to the hosting target in the spec, then prove it works there.
 - If going live changes an answer in `runbook.md`, correct it there and ask Nick to approve it again before this stage closes. Listing the correction in `verification.md` isn't enough.
 - Name an owner for after launch. "Nick" is allowed but list it as a risk.
 - `verification.md` checks the live version against the spec's acceptance criteria. Test the rollback, or say it wasn't tested.
+
+## Workflow checks
+
+The release target must equal the approved hosting token. Check that the reviewed revision or local manifest still matches. Verify that exact artifact and target went live. Record `python fde.py digest <engagement> 5` as `release` only after confirmation. Recheck after any release change.

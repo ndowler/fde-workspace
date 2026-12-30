@@ -1,6 +1,6 @@
 ---
 version: 1.0
-target: local (the laptops of coordinators A and B)
+target: local
 date: 2027-01-15
 ---
 # Release notes: Leave Desk Monday digest 1.0

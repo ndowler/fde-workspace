@@ -22,3 +22,7 @@ Map how the team's work really happens, find what hurts and what people dislike 
 
 - Fill a gap with an industry average.
 - Rank or recommend. That is stage 2.
+
+## Workflow checks
+
+Record the exact candidate in the baseline. Read `0-intake/focus.md` when present. Name the original problem indicator and baseline or explain why unmeasured. Compare the cheapest process change against today's workflow. Include work that moves outside the timer.

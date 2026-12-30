@@ -3,3 +3,12 @@
 # Decisions needed
 
 Nothing is waiting on you.
+
+## Fictional exercises
+
+- [ ] **example-leave-desk-digest** (follow-up): Check the eighth digest and update quality evidence (Team lead, 2027-03-22)
+- [ ] **example-leave-desk-digest** (follow-up): Reconcile the runbook with verification and seek fresh approval (Nick, Before next release)
+- [ ] **example-leave-desk-digest** (follow-up): Confirm backup maintenance coverage (Team lead, Before first code change)
+- [ ] **example-leave-desk-digest** (follow-up): Open support: Monday was a holiday, so A made the digest on Tuesday. The date on top was correct, but a director asked why it said Tuesday
+- [ ] **example-leave-desk-digest** (follow-up): Open support: A asked if the script could say when the export was made. The export has no such field, but the file has a date
+- [ ] **example-leave-desk-digest** (follow-up): Open support: The benefits lead asked the team lead for a copy

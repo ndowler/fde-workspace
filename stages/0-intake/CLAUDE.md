@@ -4,9 +4,9 @@ outputs: brief.md
 ---
 # 0 Intake
 
-Turn whatever Nick dropped in this folder (notes, transcripts, emails) into one brief.
+Turn reviewed team facts into one brief. Only Nick can mark an extract reviewed. Do not read unreviewed body text.
 
-- **In:** every file in the engagement's `0-intake/` folder.
+- **In:** `extract.md` with `reviewed: yes`, `focus.md` if present, answers and assigned ticket references. Recheck sensitivity even for a known team.
 - **Out:** `brief.md`.
 - **Done when:** the team, sponsor, sensitivity tag and the ask are clear enough for someone who wasn't in the room.
 

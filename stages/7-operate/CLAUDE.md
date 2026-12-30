@@ -18,3 +18,9 @@ Support the live solution and turn problems into fixes.
 - Follow the runbook's contain step before the fix step.
 - Describe tickets by type and count. Never copy ticket text that identifies an employee.
 - Support continues after this stage closes. Keep appending to the log here.
+
+List all message attachments in `attachments` as comma-separated stage-relative paths, or `none`. Track unsatisfied prerequisites in questions.md. For simplify, enable and reuse use the selection, discovery and plan in place of absent software handoffs. No code or production changes on these routes.
+
+## Workflow checks
+
+Update live issue status from follow-up evidence. Record commitments and owners for unresolved actions. For process-only work handle problems through training or the process owner. New software needs a ranked build decision.

@@ -1,4 +1,7 @@
 ---
+candidate: Stop building the Monday digest by hand
+outcome: Coordinator A case backlog on Wednesday
+outcome_before: Unmeasured, A reported falling behind until Wednesday
 time_spent: 3h05 a week (timed once); 3h00 average over the 4 Mondays A logged
 volume: 1 digest a week covering about 60 open cases (58 to 63 over 5 exports)
 error_rate: 3 of the last 8 digests had a wrong count that a director noticed

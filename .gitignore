@@ -1,2 +1,13 @@
 policies/denylist.txt
 __pycache__/
+.fde-transition/
+# Keep stray intake files and even reviewed extracts out of version control.
+engagements/*/0-intake/*
+!engagements/*/0-intake/.gitkeep
+!engagements/*/0-intake/brief.md
+!engagements/example-leave-desk-digest/0-intake/extract.md
+!engagements/*/0-intake/focus.md
+!engagements/*/0-intake/questions.md
+!engagements/*/0-intake/tickets.md
+!engagements/*/0-intake/outbox/
+!engagements/*/0-intake/outbox/*.md

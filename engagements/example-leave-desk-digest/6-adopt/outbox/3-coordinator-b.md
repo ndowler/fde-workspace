@@ -1,11 +1,12 @@
 ---
 to: Coordinator B
 channel: email
+attachments: playbooks/first-digest-with-a.md
 subject: Your first Monday digest, Thursday 4 February with A
 ---
 Hi,
 
-You asked to try the digest once with A next to you before doing it alone. A is free on Thursday 4 February in the afternoon, so let's use that. The one-page guide is attached.
+You asked to try the digest once with A next to you before doing it alone. Could we use Thursday 4 February in the afternoon if A confirms? The one-page guide is attached.
 
 You'll make a digest from a real export, see what happens when the script stops, and open the export in a sheet using only the README. Nothing gets emailed that day.
 

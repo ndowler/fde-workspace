@@ -23,3 +23,7 @@ Hand the approved punchlist to the software factory and track it to green.
 
 - Edit a test to make it pass, or change the factory.
 - Use real HR data. Generate synthetic data in the tests.
+
+## Workflow checks
+
+Keep every local deliverable under one product subfolder named by `repo` with `commit: in this folder`. For Git products use the absolute checkout path and full clean HEAD. Any product change needs fresh review.
