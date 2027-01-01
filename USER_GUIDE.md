@@ -6,6 +6,8 @@
 
 That’s how the fictional Leave Desk team opened its [first call](engagements/example-leave-desk-digest/0-intake/extract.md). One question changed the plan. **What do you need it for?**
 
+![Behind the dashboard request, a coordinator spends three hours counting by hand for one weekly email.](docs/images/monday-digest.png)
+
 Every Monday, a coordinator spent three hours preparing a summary email called a digest. One director read just two numbers. A small script could do the counting, and the coordinator could still check the email before sending it.
 
 One project with a team is called an **engagement**. It gets its own folder. As the Forward Deployed Engineer (FDE), you bring the team’s notes, make decisions and check what changed. Claude Code agents draft the documents, build and test the solution, and flag what they need from you.
@@ -56,6 +58,8 @@ Leave gaps open. The agent can ask a much better question once it knows the rest
 
 In chat, enter `/advance example-leave-desk-first`. The orchestrator picks the next agent and keeps going until it needs you. A good first stopping point is a question or a ranked list of ideas to review.
 
+![You run /advance. Claude pauses to ask about the counting rule, and you answer in chat.](docs/images/advance.png)
+
 **If you get a question**, answer in chat. For example, the follow-up notes settle a tricky counting rule.
 
 > Count calendar days from the hold date. Exactly 14 days is fine. Show it separately on day 15.
@@ -102,7 +106,11 @@ The example runs locally. For your team, use the current [hosting table](policie
 | **8 · Measure** | The [impact report](engagements/example-leave-desk-digest/8-measure/impact.md) revisits the baseline. Check who used the tool, what it cost and which targets remain open. |
 | **9 · Harvest** | The [retrospective](engagements/example-leave-desk-digest/9-harvest/harvest.md) suggests improvements for you to accept or decline. The librarian [records what it filed](engagements/example-leave-desk-digest/9-harvest/filed.md) in the [library](library/INDEX.md) and [evidence](evidence/INDEX.md). |
 
-**So, did Mondays get better?** In this fictional example, coordinator A went from three hours on average to 20 minutes. Two of the seven digests still took over half an hour. Nobody had spotted a wrong count yet, but the team wanted eight digests before calling that a win. That last detail belongs in the result too.
+**So, did Mondays get better?**
+
+![Average preparation time fell from three hours to 20 minutes. The team is still checking the counts for accuracy.](docs/images/results.png)
+
+In this fictional example, coordinator A went from three hours on average to 20 minutes. Two of the seven digests still took over half an hour. Nobody had spotted a wrong count yet, but the team wanted eight digests before calling that a win. That last detail belongs in the result too.
 
 ## Start your day
 
