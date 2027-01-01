@@ -29,3 +29,18 @@ These decisions supersede the earlier workflow where they differ.
 - **D-18.** Reviewed local product bytes or a clean Git revision travel with production approval. Attachments travel with message approval. Legacy messages require explicit attachment declarations. The example's simulated fingerprints are test data.
 - **D-19.** Only declared outputs enter handoffs. Intake accepts a reviewed local extract. Real restricted work waits on a policy reference and restricted designs need a dated review.
 - **D-20.** Record open commitments and FDE effort outside stage snapshots. Measure the underlying problem and the process-only alternative. Revisit interim results even after harvest.
+
+## Local page
+
+Where the brief left a choice open, the simpler option was taken.
+
+- **D-21.** `gui.py` replaces the original "No custom UI" rule. The rest of that rule stands: no database, files and git only. It is a second file next to `fde.py`, standard library only, and needs Python 3.10 or newer (D-08).
+- **D-22.** Specs, messages and build orders can't be edited in the page (the [DECIDE] default). Request changes writes to `changes.md`, the stage agent ticks the item, and an open item blocks approval. A message with an open request leaves the list of approvals until then.
+- **D-23.** `status()` writes down what `survey()` finds, and the page shows the same `survey()`. Lines for Nick carry their kind, so the page never reads commands or text back.
+- **D-24.** A decision form carries two fingerprints: the one `approve` logs, and one over everything on show, such as `review.md` and attachments. Either one changing refuses the click. Each form also works only once, so a double click can't approve or post twice.
+- **D-25.** Every write by `fde.py` now replaces the file in one step.
+- **D-26.** Closing a follow-up whose wording matches another open one is refused, because evidence could land on the wrong row. `effort` refuses future dates.
+- **D-27.** An extract the form can't rebuild exactly, such as a hand-written one, is edited as one text box so nothing is lost. A draft can have gaps; a reviewed extract needs team, sponsor role, task and what goes wrong. Counts stay optional.
+- **D-28.** The file list covers stage outputs, outboxes, playbooks, attachments, handed-off copies and the engagement's records. Product source under `4-build/` and data files aren't listed.
+- **D-29.** A run that ends normally but leaves work open is shown as "Ended with work left", beside waiting, finished, stopped and failed.
+- **D-30.** The weekly summary leaves out examples and says how many open follow-ups have no date.

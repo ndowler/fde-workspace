@@ -327,10 +327,13 @@ class Workspace(unittest.TestCase):
                    f(f"{e}/0-intake/brief.md", agent="orchestrator"), f("library/INDEX.md", agent="librarian"),
                    sh("rm -rf engagements"), sh("ls && rm x"), sh("Remove-Item x", "PowerShell"), sh("find . -name x -delete"),
                    sh(f"echo '| x |' >> {e}/approvals.md"), sh("curl -H \"PRIVATE-TOKEN: $GITLAB_TOKEN\" x"), sh("$env:JIRA_TOKEN", "PowerShell"),
+                   sh("python gui.py"), sh("cd x && py -3 ./gui.py", "PowerShell"), sh("./gui.py"), sh("Start-Process gui.py", "PowerShell"), sh("python -m gui"), sh("cmd /c gui.py", "PowerShell"),
+                   sh("python -c 'import gui; gui.main()'"),
                    f("engagements/unrouted.md", agent="intake"), {"tool_name": "mcp__slack__send_message"},
                    {"tool_name": "mcp__x__createIssue"}, {"tool_name": "mcp__snow__add-comment"}]
         allowed = [f(f"{e}/0-intake/brief.md", agent="intake"), f(f"{e}/3-design/review.md", agent="reviewer"),
-                   f("library/digest.md", agent="librarian"), f(f"{e}/0-intake/brief.md"), sh("git status"), sh("python fde.py status"),
+                   f("library/digest.md", agent="librarian"), f(f"{e}/0-intake/brief.md"), sh("git status"), sh("python fde.py status"), sh("cat gui.py"), sh("git add fde.py gui.py test_gui.py"), sh("python -B -m unittest test_gui"),
+                   sh("python fde.py status; git diff gui.py"), sh("grep -n token gui.py"), sh("cat gui-notes.md"),
                    sh(f"cat {e}/approvals.md"), sh(f"cat {e}/approvals.md; python test_fde.py 2>&1 | tail"), sh("grep -rn normal ."), {"tool_name": "mcp__drive__search_files"},
                    {"tool_name": "mcp__warehouse__execute_sql"},
                    {"tool_name": "Write", "agent_type": "build", "tool_input": {"file_path": str(Path(tempfile.gettempdir()) / "repo/a.py")}}]

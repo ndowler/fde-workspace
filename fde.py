@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from contextlib import contextmanager
 import urllib.parse
 import urllib.request
@@ -41,6 +42,14 @@ class Stop(Exception):
     """A rule was not met. The message says which one and what to do."""
 
 
+class Ask(str):
+    """A line for Nick that also carries what it is about, so gui.py never reads it back out of the text."""
+    def __new__(cls, text, kind="", item=""):
+        ask = super().__new__(cls, text)
+        ask.kind, ask.item = kind, item
+        return ask
+
+
 # ---------- reading files ----------
 
 def read(path):
@@ -49,7 +58,20 @@ def read(path):
 
 def write(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8", newline="\n")
+    # replaced in one step, so a crash can't leave half a file; the name is unique because the page and agents write at once
+    part = path.with_name(f".{path.name}.{os.urandom(6).hex()}.part")
+    try:
+        part.write_text(text, encoding="utf-8", newline="\n")
+        for wait in (0.05, 0.1, 0.2, 0.4, None):
+            try:
+                os.replace(part, path)
+                return
+            except PermissionError:  # on Windows, while another program is reading the file
+                if wait is None:
+                    raise
+                time.sleep(wait)
+    finally:
+        part.unlink(missing_ok=True)
 
 
 def frontmatter(text):
@@ -216,9 +238,23 @@ def unsafe(paths):
         if p.suffix.lower() in DATA_FILES:
             out.append(f"{p.name} is a data file; record aggregates in Markdown and archive it")
             continue
-        text = p.read_bytes().decode("utf-8", "ignore")
-        out += [f"{p.name} contains a {n}" for n, pat in (("secret", SECRET), ("SSN", SSN)) if re.search(pat, text)]
+        try:
+            out += unsafe_text(p.name, p.read_bytes().decode("utf-8", "ignore"))
+        except FileNotFoundError:
+            if not p.name.endswith(".part"):  # another write() just finished with it
+                raise
     return out
+
+
+def unsafe_text(name, text):
+    return [f"{name} contains a {n}" for n, pat in (("secret", SECRET), ("SSN", SSN)) if re.search(pat, text)]
+
+
+def one_line(name, text):
+    """Words about to go into a file: checked, and on one line."""
+    if unsafe_text(name, text):
+        raise Stop("; ".join(unsafe_text(name, text)) + ". Nothing was saved")
+    return " ".join(text.split())
 
 
 def incomplete(out, template):
@@ -260,7 +296,7 @@ def extra_rules(eng, stage, folder):
             if ref.lower() in ("", "pending", "unknown", "tbd", "none"):
                 return ["confirm the hosting policy with its owner and record restricted_policy_reference in policies/sensitivity.md"]
         extras = [p.name for p in all_files(folder) if p.relative_to(folder).as_posix()
-                  not in (".gitkeep", "brief.md", "extract.md", "focus.md", "questions.md", "tickets.md")
+                  not in (".gitkeep", "brief.md", "extract.md", "focus.md", "questions.md", "tickets.md", "changes.md")
                   and not (p.parent == folder / "outbox" and p.suffix == ".md" and frontmatter(read(p)).get("ticket"))]
         if extras:
             return ["only a reviewed extract is allowed at intake; remove source material from the workspace: " + ", ".join(extras)]
@@ -349,11 +385,36 @@ def all_files(folder):
     return sorted(p for p in folder.rglob("*") if p.is_file() and "__pycache__" not in p.parts)
 
 
+OPEN_QUESTION = r"^- \[ \] (.+(?:\n[ \t]+\S.*)*)"  # with its indented lines: more of the question, or reply links
+
+
+def split_question(found):
+    """The lines of the question itself, and the reply links under it."""
+    lines = found.split("\n")
+    return [x for x in lines if not x.startswith("  - reply ")], [x for x in lines if x.startswith("  - reply ")]
+
+
+def as_asked(found):
+    asked, replies = split_question(found)
+    return "; ".join([" ".join(x.strip() for x in asked), *(x[4:] for x in replies)])
+
+
 def questions(folder):
     """Open questions, each with the links to ticket replies that `pull` found for it."""
     q = folder / "questions.md"
-    found = re.findall(r"^- \[ \] (.+(?:\n  - reply .+)*)", read(q), re.M) if q.is_file() else []
-    return [f.replace("\n  - reply ", "; reply ") for f in found]
+    found = re.findall(OPEN_QUESTION, read(q), re.M) if q.is_file() else []
+    return [as_asked(f) for f in found]
+
+
+def changes(folder):
+    """Open change requests from Nick: "- [ ] <date> `<file>`: <what is wrong>". The stage agent ticks them."""
+    path = folder / "changes.md"
+    return re.findall(r"^- \[ \] (.+)", read(path), re.M) if path.is_file() else []
+
+
+def change_wanted(message):
+    """Whether an open change request names this message."""
+    return any(f"outbox/{message.name}" in c for c in changes(message.parent.parent))
 
 
 def bundle(base, files, *context):
@@ -451,17 +512,19 @@ def send_asks(eng, folder, tickets):
     """Approvals Nick owes for messages: the ones posted to a ticket, or the ones he sends himself."""
     asks = []
     for m in outbox(eng, folder):
+        if change_wanted(eng / m):
+            continue  # the agent's turn; changes.md is reported as a fix
         ref = frontmatter(read(eng / m)).get("ticket")
         try:
             message_digest(eng / m)
         except Stop as e:
             if not tickets:
-                asks.append(f"fix outbox: {e}")
+                asks.append(Ask(f"fix outbox: {e}", "broken message", m))
             continue
         if tickets and ref:
-            asks.append(f"approve posting to {ref}: `python fde.py approve {eng.name} {m} --seen {fingerprint([eng / m])}`")
+            asks.append(Ask(f"approve posting to {ref}: `python fde.py approve {eng.name} {m} --seen {fingerprint([eng / m])}`", "message", m))
         elif not tickets and not ref:
-            asks.append(f"approve sending: `python fde.py approve {eng.name} {m}`")
+            asks.append(Ask(f"approve sending: `python fde.py approve {eng.name} {m}`", "message", m))
     return asks
 
 
@@ -469,8 +532,9 @@ def tickets_in(path, marks=" "):
     return re.findall(rf"^- \[[{marks}]\] ({TICKET})(?= |$)", read(path), re.M) if path.is_file() else []
 
 
-def ticket_fixes(folder):
-    return [f"tickets.md: handle {ref}" for ref in tickets_in(folder / "tickets.md")]
+def open_fixes(folder):
+    """Work for the stage's agent that arrived in tickets.md or changes.md."""
+    return [f"tickets.md: handle {ref}" for ref in tickets_in(folder / "tickets.md")] + [f"changes.md: {c}" for c in changes(folder)]
 
 
 def elsewhere(eng, stage):
@@ -479,8 +543,8 @@ def elsewhere(eng, stage):
     for s in stages():
         if s != stage:
             folder = eng / s
-            fixes += [f"{s}/{t}" for t in ticket_fixes(folder)]
-            waits = [f"answer: {q}" for q in questions(folder)] + send_asks(eng, folder, True) + send_asks(eng, folder, False)
+            fixes += [f"{s}/{t}" for t in open_fixes(folder)]
+            waits = [Ask(f"answer: {q}", "question", q) for q in questions(folder)] + send_asks(eng, folder, True) + send_asks(eng, folder, False)
             asks += [(s, w) for w in waits]
     asks += [("follow-up", w) for w in followups(eng)]
     return fixes, asks
@@ -493,7 +557,7 @@ def gate_files(folder, spec):
 def check(eng, stage):
     """Return (problems for agents, decisions for Nick). Both empty means the stage can close."""
     if stage == "queued":
-        return [], ["choose a route from portfolio/queue.md with start, or leave queued"]
+        return [], [Ask("choose a route from portfolio/queue.md with start, or leave queued")]
     spec, folder = stages()[stage], eng / stage
     templates = ROOT / "stages" / stage / "templates"
     outputs = words(spec["outputs"])
@@ -501,9 +565,9 @@ def check(eng, stage):
     gated = words(spec.get("gate", ""))
     # What must be ready before Nick is asked. Outputs outside the gate (verification.md) come after his yes.
     first = [f for f in outputs if f in gated or f == review] if gated else outputs
-    problems = unsafe(all_files(folder)) + ticket_fixes(folder)
+    problems = unsafe(all_files(folder)) + open_fixes(folder)
     # A ticket comment often carries the open question, so it can't wait until the outputs are done.
-    asks = [f"answer: {q}" for q in questions(folder)] + send_asks(eng, folder, True)
+    asks = [Ask(f"answer: {q}", "question", q) for q in questions(folder)] + send_asks(eng, folder, True)
     for f in first:
         problems += incomplete(folder / f, templates / f)
     if not problems:
@@ -516,11 +580,11 @@ def check(eng, stage):
         if stage == "0-intake" and not problems:
             full = capacity(eng, "discovery")
             if full:
-                asks.append(full)
+                asks.append(Ask(full))
     if problems or asks:
         return problems, asks
     if gated and not approved(eng / "approvals.md", stage, gate_digest(folder, spec)):
-        return [], [f"approve the {spec['gate_name']}: `python fde.py approve {eng.name} {stage}`"]
+        return [], [Ask(f"approve the {spec['gate_name']}: `python fde.py approve {eng.name} {stage}`", "gate", stage)]
     for f in (f for f in outputs if f not in first):
         problems += incomplete(folder / f, templates / f)
     if stage == "5-deploy" and not problems:
@@ -598,6 +662,31 @@ def advance(name):
     status(quiet=True)
 
 
+def as_seen(item, digest, seen):
+    """The fingerprint to log. With --seen it must be the one Nick was shown."""
+    if seen is not None and seen != digest:
+        raise Stop(f"{item} changed since you saw it. Nothing was recorded. Read it again, then decide")
+    return digest
+
+
+def answer(name, key, question, said):
+    """Tick an open question and write Nick's answer under it, above any ticket reply links."""
+    folder = engagement(name) / stage_name(key)
+    said = one_line("the answer", said)
+    if not said:
+        raise Stop("--said needs Nick's answer")
+    path = folder / "questions.md"
+    text = read(path) if path.is_file() else ""
+    for m in re.finditer(OPEN_QUESTION, text, re.M):
+        if as_asked(m[1]) == question:
+            asked, replies = split_question(m[1])
+            done = "\n".join(["- [x] " + "\n".join(asked), f"  - answer {datetime.now():%Y-%m-%d}: {said}", *replies])
+            write(path, text[:m.start()] + done + text[m.end():])
+            print(f"Answered in {path.relative_to(ROOT).as_posix()}")
+            return status(quiet=True)
+    raise Stop("that question is no longer open, or its text has changed. Nothing was recorded")
+
+
 def approve(name, item, said, seen=None):
     if not said.strip():
         raise Stop("--said needs Nick's own words")
@@ -606,14 +695,17 @@ def approve(name, item, said, seen=None):
         problems = public_problems(draft)
         if problems:
             raise Stop("not ready:\n  " + "\n  ".join(problems))
-        log_approval(ROOT / "public" / "approvals.md", draft.name, said, fingerprint([draft]))
+        digest = as_seen(item, fingerprint([draft]), seen)
+        log_approval(ROOT / "public" / "approvals.md", draft.name, said, digest)
     else:
         eng = engagement(name)
         message = eng / item
         if "/outbox/" in item.replace("\\", "/"):
             if not re.fullmatch(r"[0-9]-[a-z]+/outbox/[^/]+[.]md", item.replace(chr(92), "/")) or not message.is_file():
                 raise Stop("invalid outbox path")
-            message_digest(message)
+            digest = message_digest(message)
+            if change_wanted(message):
+                raise Stop(f"{item} has an open change request in changes.md")
             if not frontmatter(read(message)).get("ticket"):
                 template = ROOT / "stages" / message.parent.parent.name / "templates/message.md"
                 if not template.exists() or incomplete(message, template) or unsafe([message]) or questions(message.parent.parent):
@@ -625,7 +717,10 @@ def approve(name, item, said, seen=None):
                 if seen != fingerprint([message]):
                     raise Stop(f"this posts to a ticket, so --seen must match the text Nick saw. Show him {item} as it is now, then use the command from `check`")
                 post(eng, message)
-            log_approval(eng / "approvals.md", message.relative_to(eng).as_posix(), said, message_digest(message))
+                digest = message_digest(message)  # posting adds the comment's number
+            else:
+                as_seen(item, digest, seen)
+            log_approval(eng / "approvals.md", message.relative_to(eng).as_posix(), said, digest)
         else:
             stage = stage_name(item)
             spec = stages()[stage]
@@ -636,7 +731,8 @@ def approve(name, item, said, seen=None):
             problems, asks = check(eng, stage)
             if not any(a.startswith("approve the") for a in asks):
                 raise Stop("nothing to approve:\n  " + "\n  ".join(problems + asks or ["already approved"]))
-            log_approval(eng / "approvals.md", stage, said, gate_digest(eng / stage, spec))
+            digest = as_seen(item, gate_digest(eng / stage, spec), seen)
+            log_approval(eng / "approvals.md", stage, said, digest)
     print(f"Approved: {name} {item}")
     status(quiet=True)
 
@@ -741,17 +837,75 @@ def commitments(eng):
     return rows
 
 
+def close(name, action, evidence):
+    """Settle an open commitment. Its wording stays, because impact.md can refer to it."""
+    eng = engagement(name)
+    evidence = one_line("the evidence", evidence).replace("|", "/")
+    if not evidence:
+        raise Stop("closing a follow-up needs evidence")
+    matches = [r for r in commitments(eng) if r["Action"] == action and not r["Evidence"]]
+    if len(matches) != 1:
+        raise Stop("two open follow-ups have the same wording; tell them apart in commitments.md first" if matches else "that follow-up is no longer open, or its text has changed. Nothing was recorded")
+    path = eng / "commitments.md"
+    lines = read(path).split("\n")
+    for i, line in enumerate(lines):
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if line.startswith("|") and cells == list(matches[0].values()):
+            lines[i] = re.sub(r"\|\s*\|\s*$", lambda _: f"| {datetime.now():%Y-%m-%d}: {evidence} |", line)
+    if "\n".join(lines) == read(path):
+        raise Stop("repair commitments.md: Evidence must be the last column. Nothing was recorded")
+    write(path, "\n".join(lines))
+    print(f"Closed: {action}")
+    status(quiet=True)
+
+
+EFFORT_COLUMNS = ("Nick minutes", "Interventions", "Waiting days")
+
+
+def effort_days(eng):
+    path = eng / "effort.md"
+    text = read(path) if path.is_file() else EFFORT
+    rows = table(text, "Date")
+    if (len(rows) + 2 != sum(line.startswith("|") for line in text.splitlines()) or any(set(EFFORT_COLUMNS) - set(r) for r in rows)
+            or len({r["Date"] for r in rows}) != len(rows)):
+        raise Stop("repair effort.md: one row per Date with Nick minutes, Interventions, Waiting days")
+    return rows
+
+
+def effort(name, day, minutes, interventions, waiting):
+    """Add a day to effort.md, or correct it if it is there."""
+    eng = engagement(name)
+    try:
+        when = datetime.strptime(day, "%Y-%m-%d")
+    except ValueError:
+        raise Stop("the date must look like 2027-01-31")
+    if f"{when:%Y-%m-%d}" != day or when > datetime.now():
+        raise Stop("log a day that has happened, written like 2027-01-31")
+    numbers = [str(n).strip() for n in (minutes, interventions, waiting)]
+    if not all(re.fullmatch(r"[0-9]{1,6}", n) for n in numbers):
+        raise Stop("minutes, interventions and waiting days must be whole numbers, 0 or more")
+    known = any(r["Date"] == day for r in effort_days(eng))
+    path = eng / "effort.md"
+    lines = (read(path) if path.is_file() else EFFORT).split("\n")
+    row = f"| {day} | " + " | ".join(str(int(n)) for n in numbers) + " |"
+    at = max(i for i, line in enumerate(lines) if re.match(rf"\|\s*{day}\s*\|" if known else r"\|", line))
+    lines[at:at + 1] = [row] if known else [lines[at], row]
+    write(path, "\n".join(lines))
+    print(f"{'Corrected' if known else 'Logged'} {day} for {name}")
+    status(quiet=True)
+
+
 def followups(eng):
     try:
         actions = commitments(eng)
     except Stop as e:
-        return [str(e)]
-    pending = [f"{r['Action']} ({r['Owner']}, {r['Due or trigger']})" for r in actions if not r["Evidence"]]
+        return [Ask(str(e))]
+    pending = [Ask(f"{r['Action']} ({r['Owner']}, {r['Due or trigger']})", "follow-up", r["Action"]) for r in actions if not r["Evidence"]]
     support = eng / "7-operate/support-log.md"
     if support.exists() and (eng / "context/7-operate").exists():
         for row in table(read(support), "Date"):
             if row.get("Status", "").lower() == "open" and row.get("What happened"):
-                pending.append("Open support: " + row["What happened"])
+                pending.append(Ask("Open support: " + row["What happened"], "support", row["What happened"]))
     return pending
 
 
@@ -761,7 +915,7 @@ def performance(eng):
     totals = ["—"] * 3
     if days:
         try:
-            totals = [sum(int(r[k]) for r in days) for k in ("Nick minutes", "Interventions", "Waiting days")]
+            totals = [sum(int(r[k]) for r in days) for k in EFFORT_COLUMNS]
         except (ValueError, KeyError):
             totals = ["check effort.md"] * 3
     log = eng / "approvals.md"
@@ -776,27 +930,31 @@ def performance(eng):
     return [eng.name, *totals, count, hours, ratio, owned]
 
 
+def ownership(rows):
+    """How many measured solutions the team maintains, from performance() rows."""
+    measured = [r[-1] for r in rows if r[-1] in ("yes", "no")]
+    return f"{measured.count('yes')}/{len(measured)} ({measured.count('yes')/len(measured):.0%})" if measured else "unmeasured"
+
+
 def write_performance():
     rows = [performance(e) for e in engagements() if not e.name.startswith("example-")]
-    measured = [r[-1] for r in rows if r[-1] in ("yes", "no")]
-    rate = f"{measured.count('yes')}/{len(measured)} ({measured.count('yes')/len(measured):.0%})" if measured else "unmeasured"
+    rate = ownership(rows)
     header = f"# FDE effort and results\n\nTeam maintained without Nick, among measured solutions: {rate}.\n\n"
     header += "Minutes, interventions and waiting days come from effort.md. Approval rows are shown separately. Missing observations stay blank. Examples excluded.\n\n"
     header += "| Engagement | Nick minutes | Interventions | Waiting days | Approvals | Hours returned | Hours per Nick hour | Team owned |\n|---|---|---|---|---|---|---|---|\n"
     write(ROOT / "portfolio/effort.md", PORTFOLIO_NOTE + header + "".join("| " + " | ".join(map(str, r)) + " |\n" for r in rows))
 
 
-def status(quiet=False):
-    """Rebuild portfolio/ and the library and evidence indexes from the folders."""
-    rows, asks, queue, examples = [], [], [], []
+def survey():
+    """Where everything stands, read fresh from the folders. status() writes it down and gui.py shows it."""
+    found, queue, seen = [], [], set()
     work = {"discovery": [], "delivery": []}
     chosen = {(team_of(e), chosen_candidate(e)) for e in engagements()
               if not e.name.startswith("example-") and current(e) != "queued"}
-    seen = set()
     for eng in engagements():
         stage = current(eng)
         real = not eng.name.startswith("example-")
-        inbox = asks if real else examples
+        waits, ready, started = [], False, True
         if real and stage == "1-discover":
             work["discovery"].append(eng.name)
         if real and stage in ("3-design", "4-build", "5-deploy", "6-adopt"):
@@ -804,70 +962,86 @@ def status(quiet=False):
         if stage == "queued":
             blocker, nxt = "unallocated", "choose a route or leave queued"
         elif stage:
-            problems, waits = check(eng, stage)
+            problems, asks = check(eng, stage)
             started = any(p.name != ".gitkeep" for p in all_files(eng / stage))
+            ready = not problems and not asks
             blocker = "not started" if not started else "; ".join(problems) or "none"
-            nxt = "; ".join(waits) or ("none" if problems or not started else "none, ready to advance")
-            inbox += [f"- [ ] **{eng.name}** ({stage}): {w}" for w in waits]
+            nxt = "; ".join(asks) or ("none" if problems or not started else "none, ready to advance")
+            waits = [(stage, w) for w in asks]
         else:
             stage = "stopped" if selection(eng).get("route") == "stop" else "finished"
             blocker, nxt = "none", "none"
-        fixes, waits = elsewhere(eng, stage)
-        if waits:
-            more = f"{len(waits)} follow-up(s) in decisions-needed.md"
+        fixes, others = elsewhere(eng, stage)
+        if others:
+            more = f"{len(others)} follow-up(s) in decisions-needed.md"
             nxt = more if nxt.startswith("none") else nxt + "; " + more
         blocker = "; ".join([b for b in [blocker] if b != "none"] + fixes) or "none"
-        inbox += [f"- [ ] **{eng.name}** ({s}): {w}" for s, w in waits]
         level = frontmatter(read(eng / "context" / "0-intake" / "brief.md"))["sensitivity"] if (eng / "context" / "0-intake").is_dir() else "not set"
-        rows.append(f"| {eng.name} | {stage} | {level} | {blocker} | {nxt} |".replace("\n", " "))
+        found.append(dict(name=eng.name, real=real, stage=stage, level=level, blocker=blocker, next=nxt, ready=ready, waits=waits + others))
         order = eng / "context" / "2-prioritize" / "build-order.md"
         for r in table(read(order), "Rank") if real and order.is_file() else []:
             key = (team_of(eng), r["Candidate"])
             if key not in chosen:
                 base = eng / "context/1-discover/baseline.md"
-                ready = stage == "queued" and frontmatter(read(base)).get("candidate") == key[1]
-                queue.append((int(r["Score"]), int(r["Reuse"]), key, eng.name, ready))
-    for line in re.findall(r"^- \[ \] (.+)", read(unrouted()), re.M) if unrouted().is_file() else []:
-        ref = re.match(TICKET, line)
-        asks.append(f"- [ ] **Ticket** {line}. Choose where it goes: `python fde.py route {ref[0]} <engagement, new or ignore>`" if ref else f"- [ ] **Tickets**: {line}")
+                fits = stage == "queued" and frontmatter(read(base)).get("candidate") == key[1]
+                queue.append((int(r["Score"]), int(r["Reuse"]), key, eng.name, fits))
+    unique = []
+    for row in sorted(queue, key=lambda q: (not q[4], -q[0], -q[1], q[2])):
+        if row[2] not in seen:
+            unique.append(row)
+            seen.add(row[2])
+    tickets = re.findall(r"^- \[ \] (.+)", read(unrouted()), re.M) if unrouted().is_file() else []
+    drafts = []
     for draft in sorted((ROOT / "public").glob("*.md")):
         if draft.name == "approvals.md" or approved(ROOT / "public" / "approvals.md", draft.name, fingerprint([draft])):
             continue
         try:
             problems = public_problems(draft)
+            figures = [f.split(": ", 1)[1] for f in scan(draft)[1]]
         except (Stop, re.error, OSError, UnicodeError) as e:
-            problems = [str(e)]
+            problems, figures = [str(e)], []
+        drafts.append((draft.name, problems, figures))
+    policy = ROOT / "policies/capacity.md"
+    limits = frontmatter(read(policy)) if policy.exists() else {}
+    return dict(engagements=found, tickets=tickets, drafts=drafts,
+                queue=[dict(score=score, team=team, candidate=cand, source=src, ready=ready)
+                       for score, _, (team, cand), src, ready in sorted(unique, key=lambda q: (-q[0], -q[1], q[2]))],
+                slots={pool: (names, limits.get(pool, "1")) for pool, names in work.items()})
+
+
+def status(quiet=False):
+    """Rebuild portfolio/ and the library and evidence indexes from the folders."""
+    now = survey()
+    asks, examples = [], []
+    for e in now["engagements"]:
+        (asks if e["real"] else examples).extend(f"- [ ] **{e['name']}** ({s}): {w}" for s, w in e["waits"])
+    for line in now["tickets"]:
+        ref = re.match(TICKET, line)
+        asks.append(f"- [ ] **Ticket** {line}. Choose where it goes: `python fde.py route {ref[0]} <engagement, new or ignore>`" if ref else f"- [ ] **Tickets**: {line}")
+    for name, problems, figures in now["drafts"]:
         if problems:
-            asks.append(f"- [ ] **public/{draft.name}** blocked: " + ", ".join(problems))
+            asks.append(f"- [ ] **public/{name}** blocked: " + ", ".join(problems))
         else:
-            figures = ", ".join(f.split(": ", 1)[1] for f in scan(draft)[1]) or "none"
-            asks.append(f"- [ ] **public/{draft.name}**: approve it: `python fde.py approve public {draft.name}`. Figures in it: {figures}")
+            asks.append(f"- [ ] **public/{name}**: approve it: `python fde.py approve public {name}`. Figures in it: {', '.join(figures) or 'none'}")
+    rows = [f"| {e['name']} | {e['stage']} | {e['level']} | {e['blocker']} | {e['next']} |".replace("\n", " ") for e in now["engagements"]]
     head = "# Status\n\n| Engagement | Stage | Sensitivity | Blocker | Next decision for Nick |\n|---|---|---|---|---|\n"
     write(ROOT / "portfolio" / "status.md", PORTFOLIO_NOTE + head + "".join(r + "\n" for r in rows))
-    if queue:
+    if now["queue"]:
         asks.append("- [ ] Review [portfolio choices](queue.md) and allocate capacity or leave work queued.")
     daily = "\n".join(asks) or "Nothing is waiting on you."
     if examples:
         daily += "\n\n## Fictional exercises\n\n" + "\n".join(examples)
     write(ROOT / "portfolio/decisions-needed.md", PORTFOLIO_NOTE + "# Decisions needed\n\n" + daily + "\n")
-    queue.sort(key=lambda q: (not q[4], -q[0], -q[1], q[2]))
-    unique = []
-    for row in queue:
-        if row[2] not in seen:
-            unique.append(row)
-            seen.add(row[2])
     lines = []
-    for score, _, (team, cand), src, ready in sorted(unique, key=lambda q: (-q[0], -q[1], q[2])):
-        if ready:
-            cmd = f'start {src} --candidate "{cand}" --route <route> --said "<decision>"'
+    for q in now["queue"]:
+        if q["ready"]:
+            cmd = f'start {q["source"]} --candidate "{q["candidate"]}" --route <route> --said "<decision>"'
         else:
-            cmd = f'new-engagement "{team}" --name <short-name> --after {src} --candidate "{cand}"'
-        lines.append(f"| {len(lines)+1} | {cand} | {team} | {score} | `python fde.py {cmd}` |")
+            cmd = f'new-engagement "{q["team"]}" --name <short-name> --after {q["source"]} --candidate "{q["candidate"]}"'
+        lines.append(f"| {len(lines)+1} | {q['candidate']} | {q['team']} | {q['score']} | `python fde.py {cmd}` |")
     header = "# Portfolio choices\n\nEvery unallocated candidate competes here. Choose stop, simplify, enable, reuse or build. New engagements need their own discovery.\n\n"
-    policy = ROOT / "policies/capacity.md"
-    limits = frontmatter(read(policy)) if policy.exists() else {}
-    for pool, names in work.items():
-        header += f"- {pool.title()} in use: {len(names)} of {limits.get(pool, '1')} ({', '.join(names) or 'none'})\n"
+    for pool, (names, limit) in now["slots"].items():
+        header += f"- {pool.title()} in use: {len(names)} of {limit} ({', '.join(names) or 'none'})\n"
     header += "\n| # | Candidate | Team | Score | Allocate or investigate |\n|---|---|---|---|---|\n"
     write(ROOT / "portfolio/queue.md", PORTFOLIO_NOTE + header + "".join(x + "\n" for x in lines))
     write_performance()
@@ -1085,6 +1259,12 @@ def find_replies():
             print(f"New replies in {path.relative_to(ROOT).as_posix()}")
 
 
+def agents_command(names):
+    """The unattended command from the README for these engagements, or None without Claude Code. The prompt comes last."""
+    claude = shutil.which("claude")
+    return claude and [claude, "-p", "--agent", "orchestrator", "--permission-mode", "acceptEdits", "advance " + " and ".join(sorted(names))]
+
+
 def pull(run=False):
     """Fetch labelled tickets, route the certain ones, and leave the rest and any trouble for Nick."""
     sources = [s for s in TICKET_ENV if base_url(s)]
@@ -1115,9 +1295,8 @@ def pull(run=False):
     if sources:
         attempt(find_replies, "replies")
     if run and going:
-        claude = shutil.which("claude")
-        command = [claude, "-p", "--agent", "orchestrator", "--permission-mode", "acceptEdits", "advance " + " and ".join(sorted(going))]
-        if not claude or subprocess.run(command, cwd=ROOT).returncode:
+        command = agents_command(going)
+        if not command or subprocess.run(command, cwd=ROOT).returncode:
             trouble.append(f"the agents did not finish on {', '.join(sorted(going))}; type /advance")
     old = read(unrouted()) if unrouted().is_file() else ""
     rest = re.sub(r"^- \[ \] pull: .*\n", "", old, flags=re.M)
@@ -1172,6 +1351,9 @@ def post(eng, message):
 
 OUTBOUND = r"(?:^|_)(?:send|reply|post|share|publish|forward|invite|notify|comment|respond)(?:_|$)|(?:create|add|update|submit)_\w*(?:issue|ticket|incident|event|message|comment|draft|case|post)"
 DELETE = r"(?:^|[;&|({\n]|\bxargs|\bsudo|-exec)\s*(?:rm|rmdir|unlink|shred|del|erase|rd|ri|Remove-Item|Clear-Content)\b(?!\s*=)|\bgit\s+(?:clean|reset\s+--hard)\b|\s-delete\b|\brmtree\b|\bos\.(?:remove|unlink)\b"
+# running it, not reading or committing it
+RUNS_PAGE = (r"(?<![\w.-])(?:python|py|pythonw|uv|cmd|pwsh|powershell|start|Start-Process|Invoke-Item|ii)[\w.]*\b[^|;&\n]*(?:(?<![\w-])gui\.py\b|-m\s*gui\b)"
+             r"|(?:^|[;&|({\n])\s*[\"']?(?:[^\s\"';&|]*[\\/])?gui\.py\b|\bimport\s+gui\b|\bfrom\s+gui\s+import\b")
 STAGE_WRITERS = {"reviewer": r"engagements/[^/]+/(?:3-design|4-build)/review\.md|public/reviews/[^/]+",
                  "librarian": r"(?:library|evidence|public)/(?!INDEX\.md).+|engagements/[^/]+/9-harvest/filed\.md",
                  "orchestrator": r"(?!)"}
@@ -1190,6 +1372,8 @@ def hook_reason(event):
             return "Agents never delete. Use: python fde.py archive <path>"
         if re.search(r"(?:>|\b(?:tee|sed\s+-i|Set-Content|Add-Content|Out-File|mv|cp|Move-Item|Copy-Item)\b)[^|;&\n]*approvals\.md", command, re.I):
             return "Only `python fde.py approve` writes approvals."
+        if re.search(RUNS_PAGE, command, re.I):
+            return "Only Nick starts gui.py, from his own terminal. A click there records his approval."
         if re.search(r"(?:GITLAB|JIRA)_TOKEN", command, re.I):
             return "Only fde.py uses the ticket tokens. Read a ticket with: python fde.py ticket <id>"
     if tool in ("Write", "Edit", "NotebookEdit"):
@@ -1201,7 +1385,7 @@ def hook_reason(event):
         if path.name in ("selection.md", "focus.md"):
             return "Only start and new-engagement record portfolio choices."
         if re.match(r"engagements/[^/]+/0-intake/", rel):
-            if path.name == "extract.md" or (path.name not in ("brief.md", "questions.md", "tickets.md") and path.parent.name != "outbox"):
+            if path.name == "extract.md" or (path.name not in ("brief.md", "questions.md", "tickets.md", "changes.md") and path.parent.name != "outbox"):
                 return "Nick supplies a reviewed extract.md. Keep raw material outside this workspace."
         if path.name == "approvals.md":
             return "Only `python fde.py approve` writes approvals."
@@ -1255,7 +1439,14 @@ def main(argv=None):
     command("advance", "close the current stage if its exit criteria are met", "engagement")
     p = command("approve", "record Nick's yes for a gate, an outbox message or a public draft", "engagement", "item")
     p.add_argument("--said", required=True, help="Nick's own words")
-    p.add_argument("--seen", help="for a ticket comment, which this posts: the fingerprint shown by check")
+    p.add_argument("--seen", help="refuse unless this is still the fingerprint. Required for a ticket comment, which this posts")
+    p = command("answer", "answer an open question in a stage's questions.md", "engagement", "stage", "question")
+    p.add_argument("--said", required=True, help="Nick's own words")
+    p = command("close", "settle a follow-up in commitments.md", "engagement", "action")
+    p.add_argument("--evidence", required=True, help="what shows it is done")
+    p = command("effort", "add or correct one day in effort.md", "engagement", "date")
+    for n in ("--minutes", "--interventions", "--waiting"):
+        p.add_argument(n, required=True)
     command("reopen", "go back to a finished stage; later work is archived", "engagement", "stage")
     command("archive", "move a file or folder to _archive/", "path")
     command("digest", "fingerprint for a review: <engagement> <stage>, or public <file>", "engagement", "item")
@@ -1293,6 +1484,12 @@ def main(argv=None):
                 advance(a.engagement)
         elif a.cmd == "approve":
             approve(a.engagement, a.item, a.said, a.seen)
+        elif a.cmd == "close":
+            close(a.engagement, a.action, a.evidence)
+        elif a.cmd == "effort":
+            effort(a.engagement, a.date, a.minutes, a.interventions, a.waiting)
+        elif a.cmd == "answer":
+            answer(a.engagement, a.stage, a.question, a.said)
         elif a.cmd == "pull":
             pull(a.advance)
         elif a.cmd == "ticket":

@@ -9,5 +9,6 @@ engagements/*/0-intake/*
 !engagements/*/0-intake/focus.md
 !engagements/*/0-intake/questions.md
 !engagements/*/0-intake/tickets.md
+!engagements/*/0-intake/changes.md
 !engagements/*/0-intake/outbox/
 !engagements/*/0-intake/outbox/*.md

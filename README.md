@@ -15,6 +15,21 @@ Open Claude Code in this folder. Plain words work too: "advance the leave desk" 
 
 [Queue](portfolio/queue.md) compares all unallocated candidates, including every team's first choice. [Status](portfolio/status.md) shows the current stage. [Effort](portfolio/effort.md) tracks your time and the measured return.
 
+## Use the page instead
+
+```sh
+python gui.py
+```
+
+Run it in your own terminal. It opens your browser on a page that shows what is waiting, the full text of what you're deciding on, and a button for the decision. From there you can answer questions, approve, request changes, allocate, advance a stage, write the extract, close follow-ups, log effort and run the agents on one engagement. It also shows past decisions, impact and a weekly summary to copy. Press Ctrl+C in the terminal to quit, which also stops a run.
+
+The page works on the same files through `fde.py`, so Claude Code and the commands below keep working. It never sends a message, deploys, reopens or archives. The one thing it sends out is a ticket comment, when you press "Approve and post".
+
+- **Request changes** adds an item to `changes.md` in the stage folder. Nothing it blocks can be approved until the stage agent ticks it.
+- **Run agents** runs the command under [Run it unattended](#run-it-unattended). Log in first with `claude auth login`, and open Claude Code in this folder once to trust it. Without that, Claude Code ignores this workspace's allowed commands.
+- **Known limit:** in Claude Code, `approve` and `start` raise a permission prompt. In the page, your click replaces that prompt. A hook refuses agent commands that run `gui.py`, but like the other guards it catches slips and isn't a sandbox. The page listens on this machine only and locks to the browser tab it opened, yet a program running as you could still read or change the files directly.
+- After restarting `gui.py`, use the new tab. Old tabs no longer work.
+
 ## Start an engagement
 
 1. `/new-engagement Leave Desk`
@@ -73,7 +88,7 @@ List all message attachments in `attachments` as comma-separated paths relative 
 
 1. Add the rule to `stages/<stage>/CLAUDE.md`. It applies to every engagement from the next agent run.
 2. If an output must always contain something, add a `## Heading` or a frontmatter key to its template instead. A stage can't close without it, including one already in progress.
-3. Run `python -B -m unittest test_fde test_scenarios`, then commit.
+3. Run `python -B -m unittest test_fde test_scenarios test_gui`, then commit.
 
 At the end of an engagement, `9-harvest/harvest.md` proposes rule changes. Add the ones you agree with.
 
@@ -93,13 +108,13 @@ That copies the spec, decisions and punchlist into the repo and adds the open it
 claude -p --agent orchestrator --permission-mode acceptEdits "advance everything"
 ```
 
-It works until each engagement needs you. Log the CLI in first (`claude auth login`). This exact command has not been tested yet; the orchestrator agent itself has, from the desktop app. Nothing is scheduled.
+It works until each engagement needs you. Log the CLI in first (`claude auth login`). Tested on a temporary copy of the example: the agents made one requested change in 53 seconds and altered nothing else but the portfolio status. A new folder must be trusted first: open Claude Code there once and accept the prompt, or the agents stop at their first command. The orchestrator agent itself has worked from the desktop app. Nothing is scheduled.
 
 ## Set up on a new machine
 
 1. Python 3.10 or newer, available as `python`, and Claude Code. If the command is `python3`, change it in `.claude/settings.json`.
 2. Copy `policies/denylist.example.txt` to `policies/denylist.txt` and add internal names, hosts and restricted programs. It is git-ignored. Public drafts can't be checked without it.
-3. Run `python -B -m unittest test_fde test_scenarios`. The stress tests use temporary folders and a local Git checkout.
+3. Run `python -B -m unittest test_fde test_scenarios test_gui`. The stress tests use temporary folders and a local Git checkout.
 4. Before real restricted intake, confirm the hosting matrix with its owner and record the reference and date in `policies/sensitivity.md`. Each restricted design still needs a dated security review.
 5. Replace the placeholder metrics in `evidence/success-metrics.md` with yours.
 
